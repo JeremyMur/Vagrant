@@ -1,0 +1,27 @@
+Vagrant.configure("2") do |config|
+  config.vm.box         = "hashicorp-education/ubuntu-24-04"
+  config.vm.box_version = "0.1.0"
+
+  # VM 1 : Serveur K3s
+  config.vm.define "S" do |s|
+    s.vm.hostname = "jeremyS"
+    s.vm.network "private_network", ip: "192.168.56.110"
+
+    # Désactivation du swap
+    s.vm.provision "shell", path: "scripts/00_disable_swap.sh"
+    s.vm.provision "shell", path: "scripts/10_install_k3s_server.sh"
+  end
+
+  # VM 2 : Agent K3s
+  config.vm.define "SW" do |sw|
+    sw.vm.hostname = "jeremySW"
+    sw.vm.network "private_network", ip: "192.168.56.111"
+
+    # Désactivation du swap
+    sw.vm.provision "shell", path: "scripts/00_disable_swap.sh"
+    sw.vm.provision "shell",
+      path: "scripts/20_install_k3s_agent.sh",
+      args: [], 
+      env: { "K3S_SERVER_URL" => "https://192.168.56.110:6443" }
+  end
+end
