@@ -1,0 +1,82 @@
+---
+- name: Create VirtualBox VMs and install K3s
+  hosts: localhost
+  connection: local
+  gather_facts: no
+
+  vars:
+    vms:
+      - name: jeremyS
+        ip: 192.168.56.110
+      - name: jeremySW
+        ip: 192.168.56.111
+
+    # ISO Ubuntu
+    base_iso: "C:\\Users\\vitoc\\Downloads\\ubuntu-24.04.3-live-server-amd64.iso"
+    vm_memory: 2048
+    vm_cpus: 2
+
+    # Chemin complet de VBoxManage
+    vboxmanage_path: "/mnt/c/Program Files/Oracle/VirtualBox/VBoxManage.exe"
+
+  tasks:
+
+    - name: Create VMs in VirtualBox
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" createvm --name {{ item.name }} --register
+      loop: "{{ vms }}"
+      ignore_errors: yes
+
+    - name: Configure VM settings
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" modifyvm {{ item.name }}
+        --memory {{ vm_memory }}
+        --cpus {{ vm_cpus }}
+        --nic1 nat
+        --nic2 hostonly
+        --hostonlyadapter2 "VirtualBox Host-Only Ethernet Adapter"
+        --boot1 dvd
+        --ostype Ubuntu_64
+      loop: "{{ vms }}"
+      ignore_errors: yes
+
+    - name: Create and attach disk
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" createhd --filename "{{ item.name }}.vdi" --size 20000
+      loop: "{{ vms }}"
+      ignore_errors: yes
+
+    - name: Attach storage controllers
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" storagectl {{ item.name }}
+        --name "SATA Controller"
+        --add sata
+        --controller IntelAhci
+      loop: "{{ vms }}"
+      ignore_errors: yes
+
+    - name: Attach virtual hard disk
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" storageattach {{ item.name }}
+        --storagectl "SATA Controller"
+        --port 0 --device 0
+        --type hdd
+        --medium "{{ item.name }}.vdi"
+      loop: "{{ vms }}"
+      ignore_errors: yes
+
+    - name: Attach Ubuntu ISO (Windows path)
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" storageattach {{ item.name }}
+        --storagectl "SATA Controller"
+        --port 1 --device 0
+        --type dvddrive
+        --medium "{{ base_iso }}"
+      loop: "{{ vms }}"
+      ignore_errors: no  
+
+    - name: Start VMs
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" startvm {{ item.name }} --type headless
+      loop: "{{ vms }}"
+      ignore_errors: yes
