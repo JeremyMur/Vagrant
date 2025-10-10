@@ -1,0 +1,11 @@
+    vm:
+      - name: jeremyS
+        ip: 192.168.56.110
+
+    # ISO Ubuntu
+    base_iso: "C:\\Users\\vitoc\\Downloads\\ubuntu-24.04.3-live-server-amd64.iso"
+    vm_memory: 2048
+    vm_cpus: 2
+
+    # Chemin complet de VBoxManage
+    vboxmanage_path: "/mnt/c/Program Files/Oracle/VirtualBox/VBoxManage.exe"

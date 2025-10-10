@@ -1,0 +1,70 @@
+---
+- name: Create VirtualBox vm and install K3s
+  hosts: localhost
+  connection: local
+  gather_facts: no
+
+  vars_files:
+    - Variable/vars.yml
+
+  tasks:
+
+    - name: Create vm in VirtualBox
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" createvm --name {{ item.name }} --register
+      loop: "{{ vm }}"
+      ignore_errors: yes
+
+    - name: Configure VM settings
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" modifyvm {{ item.name }}
+        --memory {{ vm_memory }}
+        --cpus {{ vm_cpus }}
+        --nic1 nat
+        --nic2 hostonly
+        --hostonlyadapter2 "VirtualBox Host-Only Ethernet Adapter"
+        --boot1 dvd
+        --ostype Ubuntu_64
+      loop: "{{ vm }}"
+      ignore_errors: yes
+
+    - name: Create and attach disk
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" createhd --filename "{{ item.name }}.vdi" --size 20000
+      loop: "{{ vm }}"
+      ignore_errors: yes
+
+    - name: Attach storage controllers
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" storagectl {{ item.name }}
+        --name "SATA Controller"
+        --add sata
+        --controller IntelAhci
+      loop: "{{ vm }}"
+      ignore_errors: yes
+
+    - name: Attach virtual hard disk
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" storageattach {{ item.name }}
+        --storagectl "SATA Controller"
+        --port 0 --device 0
+        --type hdd
+        --medium "{{ item.name }}.vdi"
+      loop: "{{ vm }}"
+      ignore_errors: yes
+
+    - name: Attach Ubuntu ISO (Windows path)
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" storageattach {{ item.name }}
+        --storagectl "SATA Controller"
+        --port 1 --device 0
+        --type dvddrive
+        --medium "{{ base_iso }}"
+      loop: "{{ vm }}"
+      ignore_errors: no  
+
+    - name: Start vm
+      ansible.builtin.command: >
+        "{{ vboxmanage_path }}" startvm {{ item.name }} --type headless
+      loop: "{{ vm }}"
+      ignore_errors: yes
